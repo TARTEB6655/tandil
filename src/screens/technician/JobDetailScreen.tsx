@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants';
 import { Button } from '../../components/common/Button';
 import { submitTechnicianReport, getTechnicianTaskDetail, type TechnicianTaskDetail } from '../../services/technicianService';
@@ -153,8 +154,8 @@ const JobDetailScreen: React.FC = () => {
 
   const handleUploadPhoto = async (kind: 'before' | 'after') => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert(t('technician.error'), t('technician.allowPhotos'));
         return;
       }

@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants';
@@ -185,8 +186,8 @@ const AdminVideoBannerScreen: React.FC = () => {
 
   const pickVideoFromPhotos = useCallback(async () => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert(
           t('admin.videoBanner.permissionTitle', { defaultValue: 'Permission needed' }),
           t('admin.videoBanner.permissionVideo', {

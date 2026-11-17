@@ -29,10 +29,25 @@ const googleMapsAndroidApiKey =
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
   '';
 
+const DISALLOWED_ANDROID_MEDIA_PERMS = new Set([
+  'READ_EXTERNAL_STORAGE',
+  'READ_MEDIA_IMAGES',
+  'READ_MEDIA_VIDEO',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.READ_MEDIA_IMAGES',
+  'android.permission.READ_MEDIA_VIDEO',
+]);
+
 const basePlugins = Array.isArray(expo.plugins) ? expo.plugins : [];
 const pluginsWithoutStripe = basePlugins.filter((p) => {
   const name = Array.isArray(p) ? p[0] : p;
-  return name !== '@stripe/stripe-react-native' && name !== 'sentry-expo' && name !== 'react-native-maps';
+  return (
+    name !== '@stripe/stripe-react-native' &&
+    name !== 'sentry-expo' &&
+    name !== 'react-native-maps' &&
+    name !== 'expo-build-properties' &&
+    name !== 'expo-image-picker'
+  );
 });
 const stripePlugin = [
   '@stripe/stripe-react-native',
@@ -75,11 +90,19 @@ module.exports = {
     },
     android: {
       ...expo.android,
-      versionCode: 36,
+      versionCode: 34,
       permissions: [
-        ...(expo.android?.permissions || []),
+        ...(expo.android?.permissions || []).filter((p) => !DISALLOWED_ANDROID_MEDIA_PERMS.has(p)),
         'ACCESS_COARSE_LOCATION',
         'ACCESS_FINE_LOCATION',
+      ],
+      blockedPermissions: [
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_MEDIA_VIDEO',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        ...(expo.android?.blockedPermissions || []).filter(
+          (p) => !DISALLOWED_ANDROID_MEDIA_PERMS.has(p)
+        ),
       ],
       ...(googleMapsAndroidApiKey
         ? {
@@ -114,6 +137,25 @@ module.exports = {
     },
     plugins: [
       ...pluginsWithoutStripe,
+      [
+        'expo-build-properties',
+        {
+          android: {
+            compileSdkVersion: 36,
+            targetSdkVersion: 36,
+            buildToolsVersion: '36.0.0',
+          },
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          photosPermission:
+            'Allow access to your photos to upload product and maintenance images.',
+          cameraPermission:
+            'Allow access to the camera to take photos for your profile, products, and service documentation when you choose that option.',
+        },
+      ],
       stripePlugin,
       ...mapsPlugins,
       [

@@ -5,7 +5,9 @@
  *
  * Catalog / profile / logo uploads enforce a 5 MB original-file size limit
  * on both iOS and Android. Pickers must use catalogImagePickerOptions so the
- * original file is measured before any quality compression.
+ * original file is measured before any quality compression. Call
+ * requestCatalogImageLibraryAccess() before launchImageLibraryAsync (Android
+ * uses the system photo picker without READ_MEDIA_* permissions).
  */
 import * as FileSystem from 'expo-file-system';
 

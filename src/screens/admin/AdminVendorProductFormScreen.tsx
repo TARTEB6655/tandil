@@ -21,6 +21,7 @@ import {
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -507,8 +508,8 @@ const AdminVendorProductFormScreen: React.FC = () => {
     if (pickingMain) return;
     setPickingMain(true);
     try {
-      const { status: perm } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (perm !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert('Permission needed', 'Allow access to your photos.', [{ text: 'OK' }]);
         return;
       }
@@ -544,8 +545,8 @@ const AdminVendorProductFormScreen: React.FC = () => {
     if (pickingExtra) return;
     setPickingExtra(true);
     try {
-      const { status: perm } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (perm !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert('Permission needed', 'Allow access to your photos.', [{ text: 'OK' }]);
         return;
       }

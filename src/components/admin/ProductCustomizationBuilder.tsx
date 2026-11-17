@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Switch, Alert, ActivityIndica
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import { useTranslation } from 'react-i18next';
 import { Input } from '../common/Input';
 import { BORDER_RADIUS, COLORS, FONT_SIZES, FONT_WEIGHTS, SPACING } from '../../constants';
@@ -93,8 +94,8 @@ export const ProductCustomizationBuilder: React.FC<Props> = ({ value, onChange }
     const optionKey = `${groupId}:${optionId}`;
     setUploadingOptionKey(optionKey);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert(
           t('common.permission', { defaultValue: 'Permission' }),
           t('admin.addProduct.imagePermissionDenied', {

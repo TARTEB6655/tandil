@@ -13,6 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -42,8 +43,8 @@ const AdminAddServiceScreen: React.FC = () => {
     if (pickingImage) return;
     setPickingImage(true);
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert(
           t('admin.categoryForm.permissionTitle'),
           t('admin.categoryForm.permissionBody'),

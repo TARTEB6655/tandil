@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCatalogImageLibraryAccess } from '../../utils/imageLibraryAccess';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
@@ -184,8 +185,8 @@ const AdminAddSubscriptionScreen: React.FC = () => {
     if (pickingImage) return;
     setPickingImage(true);
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
+      const granted = await requestCatalogImageLibraryAccess();
+      if (!granted) {
         Alert.alert(
           t('admin.subscriptions.permissionTitle', { defaultValue: 'Permission needed' }),
           t('admin.subscriptions.permissionBody', {
