@@ -1,5 +1,9 @@
 import apiClient, { publicApiClient } from './api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  registerPushTokenAfterAuth,
+  revokePushTokenWithBackend,
+} from './pushNotificationsService';
 import { User } from '../types';
 import { loginWithDedicatedOrFallback } from './socialAuthBridge';
 import type {
@@ -34,12 +38,14 @@ export interface AppleSignInRequest {
 }
 
 async function clearAuthStorage(): Promise<void> {
+  await revokePushTokenWithBackend();
   await AsyncStorage.multiRemove([
     'auth_token',
     'auth_role',
     'auth_slug',
     'user',
     'client_prompt_phone',
+    'expo_push_token',
   ]);
 }
 
@@ -106,6 +112,7 @@ async function persistAuthPayload(responseData: LoginResponse): Promise<void> {
     const appUser = mapLaravelUserToAppUser(userData);
     await AsyncStorage.setItem('user', JSON.stringify(appUser));
   }
+  void registerPushTokenAfterAuth();
 }
 
 async function postGoogleSignIn(idToken: string): Promise<LoginResponse> {
@@ -206,6 +213,7 @@ export const authService = {
 
   logout: async () => {
     try {
+      await revokePushTokenWithBackend();
       await apiClient.post('/auth/logout');
     } catch (error) {
       console.error('Logout error:', error);
@@ -217,6 +225,7 @@ export const authService = {
   /** POST /vendor/auth/logout — Bearer token (vendor portal). */
   vendorLogout: async () => {
     try {
+      await revokePushTokenWithBackend();
       await apiClient.post('/vendor/auth/logout');
     } catch (error) {
       console.error('Vendor logout error:', error);

@@ -7,6 +7,20 @@ loadEnv(path.resolve(__dirname));
 const appJson = require('./app.json');
 const { expo } = appJson;
 
+/** iOS App Store / TestFlight (must be > last approved, e.g. 1.0.4). */
+const IOS_APP_VERSION = '1.0.5';
+/** Play Store versionName (Android AAB). */
+const ANDROID_APP_VERSION = '1.0.1';
+
+/** EAS sets EAS_BUILD_PLATFORM=android|ios during cloud builds. */
+const easBuildPlatform = process.env.EAS_BUILD_PLATFORM;
+const resolvedExpoVersion =
+  easBuildPlatform === 'android'
+    ? ANDROID_APP_VERSION
+    : easBuildPlatform === 'ios'
+      ? IOS_APP_VERSION
+      : IOS_APP_VERSION;
+
 // EAS Build sets EAS_BUILD_PROFILE (e.g. 'preview', 'production'). Use it for Sentry environment.
 const easBuildProfile = process.env.EAS_BUILD_PROFILE || 'development';
 const enableApplePay =
@@ -46,7 +60,8 @@ const pluginsWithoutStripe = basePlugins.filter((p) => {
     name !== 'sentry-expo' &&
     name !== 'react-native-maps' &&
     name !== 'expo-build-properties' &&
-    name !== 'expo-image-picker'
+    name !== 'expo-image-picker' &&
+    name !== 'expo-notifications'
   );
 });
 const stripePlugin = [
@@ -71,9 +86,10 @@ module.exports = {
   ...appJson,
   expo: {
     ...expo,
+    version: resolvedExpoVersion,
     ios: {
       ...expo.ios,
-      buildNumber: '36',
+      buildNumber: '37',
       usesAppleSignIn: true,
       entitlements: {
         ...(expo.ios?.entitlements || {}),
@@ -83,6 +99,12 @@ module.exports = {
       },
       infoPlist: {
         ...expo.ios?.infoPlist,
+        UIBackgroundModes: [
+          'remote-notification',
+          ...(expo.ios?.infoPlist?.UIBackgroundModes || []).filter(
+            (m) => m !== 'remote-notification'
+          ),
+        ],
         NSLocationWhenInUseUsageDescription:
           'We use your location to auto-fill your delivery address at checkout and show local weather on your dashboard.',
         LSApplicationQueriesSchemes: ['tel', 'mailto', ...(expo.ios?.infoPlist?.LSApplicationQueriesSchemes || [])],
@@ -90,7 +112,8 @@ module.exports = {
     },
     android: {
       ...expo.android,
-      versionCode: 34,
+      // Must be higher than any AAB ever uploaded to Play (33, 34 already consumed).
+      versionCode: 35,
       permissions: [
         ...(expo.android?.permissions || []).filter((p) => !DISALLOWED_ANDROID_MEDIA_PERMS.has(p)),
         'ACCESS_COARSE_LOCATION',
@@ -144,6 +167,7 @@ module.exports = {
             compileSdkVersion: 36,
             targetSdkVersion: 36,
             buildToolsVersion: '36.0.0',
+            versionName: ANDROID_APP_VERSION,
           },
         },
       ],
@@ -163,6 +187,13 @@ module.exports = {
         {
           locationWhenInUsePermission:
             'We use your location to auto-fill your delivery address at checkout and show local weather on your dashboard.',
+        },
+      ],
+      [
+        'expo-notifications',
+        {
+          icon: './assets/icon.png',
+          color: '#EEEADE',
         },
       ],
       'expo-web-browser',

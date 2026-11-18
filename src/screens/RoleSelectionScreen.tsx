@@ -16,6 +16,12 @@ import { useNavigation } from '@react-navigation/native';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../constants';
 import { useTranslation } from 'react-i18next';
 import { setAppLanguage } from '../i18n';
+import { authService } from '../services/authService';
+import {
+  ROLE_SELECTION_TO_LOGIN_API,
+  roleMatchesPortal,
+} from '../utils/sessionRestore';
+import { useAppStore } from '../store';
 
 type RoleKey =
   | 'user'
@@ -89,15 +95,31 @@ const ROLES: RoleCardConfig[] = [
 const RoleSelectionScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { t, i18n } = useTranslation();
+  const setUser = useAppStore((s) => s.setUser);
+  const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<RoleKey | null>(null);
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
 
-  const handleRoleSelection = (role: RoleKey) => {
+  const handleRoleSelection = async (role: RoleKey) => {
     if (isLoading) return;
 
     setSelectedRole(role);
     setIsLoading(true);
+
+    const targetLoginRole = ROLE_SELECTION_TO_LOGIN_API[role];
+    const storedToken = await authService.getStoredToken();
+    const storedRole = await authService.getStoredRole();
+    if (
+      storedToken &&
+      storedRole &&
+      targetLoginRole &&
+      !roleMatchesPortal(storedRole, targetLoginRole)
+    ) {
+      await authService.clearLocalSession();
+      setUser(null);
+      setAuthenticated(false);
+    }
 
     setTimeout(() => {
       switch (role) {

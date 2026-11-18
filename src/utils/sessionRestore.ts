@@ -1,6 +1,7 @@
 import type { RootStackParamList } from '../types';
 import type { LoginApiRole } from '../services/authTypes';
 import { authService } from '../services/authService';
+import { registerPushTokenAfterAuth } from '../services/pushNotificationsService';
 import type { User } from '../types';
 
 export type RootAppRoute = keyof RootStackParamList;
@@ -28,6 +29,17 @@ export function rootRouteForRole(role: string | null | undefined): RootAppRoute 
   return ROLE_TO_ROOT_ROUTE[normalized] ?? null;
 }
 
+/** Role cards on RoleSelection → POST /auth/login `roles` value. */
+export const ROLE_SELECTION_TO_LOGIN_API: Record<string, LoginApiRole> = {
+  user: 'client',
+  technician: 'technician',
+  supervisor: 'supervisor',
+  areaManager: 'area_manager',
+  hrManager: 'hr',
+  admin: 'admin',
+  vendor: 'vendor',
+};
+
 export function roleMatchesPortal(
   storedRole: string | null | undefined,
   expectedRole: LoginApiRole
@@ -54,6 +66,7 @@ export async function restoreSessionAndGetRoute(
     if (token && user && rootRoute) {
       setUser(user);
       setAuthenticated(true);
+      void registerPushTokenAfterAuth();
       return rootRoute;
     }
 
