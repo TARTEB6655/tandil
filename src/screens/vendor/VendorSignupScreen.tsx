@@ -35,6 +35,7 @@ import {
   vendorSignupRequestService,
   PickedUploadFile,
 } from '../../services/vendorSignupRequestService';
+import { prepareExpoPushTokenForSignup } from '../../services/pushNotificationsService';
 import {
   adminVendorMetaService,
   DEFAULT_EMIRATE_OPTIONS,
@@ -596,6 +597,7 @@ const VendorSignupScreen: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
+      const pushMeta = await prepareExpoPushTokenForSignup();
       await vendorSignupRequestService.createRequest({
         company_name: companyName.trim(),
         authorized_person_name: authorizedPersonName.trim(),
@@ -623,6 +625,13 @@ const VendorSignupScreen: React.FC = () => {
         operating_hours_close: operatingHoursClose.trim(),
         minimum_order_amount: parseFloat(minimumOrderAmount),
         terms_accepted: termsAccepted,
+        ...(pushMeta
+          ? {
+              push_token: pushMeta.token,
+              platform: pushMeta.platform,
+              device_id: pushMeta.device_id,
+            }
+          : {}),
       });
       Alert.alert(t('common.success'), t('vendorSignup.requestSubmitted'), [
         { text: t('common.ok'), onPress: () => navigation.goBack() },

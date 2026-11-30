@@ -142,6 +142,30 @@ async function generateLogoPng() {
   await sharp(Buffer.from(svg)).png().toFile(out);
 }
 
+/** Android status-bar / shade icon: white glyph on transparent only (Material requirement). */
+function notificationLeafOnly() {
+  return `
+  <g>
+    <path d="M512 140
+             C 380 170, 282 300, 300 500
+             C 318 700, 420 860, 512 900
+             C 604 860, 706 700, 724 500
+             C 742 300, 644 170, 512 140 Z" fill="#FFFFFF"/>
+  </g>`;
+}
+
+async function generateNotificationIconPng() {
+  const size = 96;
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${size}" height="${size}" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(6,4) scale(0.1625)">
+    ${notificationLeafOnly()}
+  </g>
+</svg>`;
+  const out = path.join(ASSETS_DIR, 'notification-icon.png');
+  await sharp(Buffer.from(svg)).png().resize(size, size).toFile(out);
+}
+
 async function generateFaviconPng() {
   const size = 256;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -163,6 +187,7 @@ async function main() {
     generateSplashPng(),
     generateLogoPng(),
     generateFaviconPng(),
+    generateNotificationIconPng(),
   ]);
   // Also export Android mipmap foregrounds to help overwrite existing ones if needed
   const mipSizes = [48, 72, 96, 144, 192]; // mdpi..xxxhdpi typical logical sizes

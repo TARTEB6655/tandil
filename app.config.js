@@ -10,7 +10,7 @@ const { expo } = appJson;
 /** iOS App Store / TestFlight (must be > last approved, e.g. 1.0.4). */
 const IOS_APP_VERSION = '1.0.5';
 /** Play Store versionName (Android AAB). */
-const ANDROID_APP_VERSION = '1.0.1';
+const ANDROID_APP_VERSION = '1.0.3';
 
 /** EAS sets EAS_BUILD_PLATFORM=android|ios during cloud builds. */
 const easBuildPlatform = process.env.EAS_BUILD_PLATFORM;
@@ -112,8 +112,9 @@ module.exports = {
     },
     android: {
       ...expo.android,
-      // Must be higher than any AAB ever uploaded to Play (33, 34 already consumed).
-      versionCode: 35,
+      googleServicesFile: './google-services.json',
+      // Must be higher than any AAB already uploaded to Play (33, 34 consumed).
+      versionCode: 36,
       permissions: [
         ...(expo.android?.permissions || []).filter((p) => !DISALLOWED_ANDROID_MEDIA_PERMS.has(p)),
         'ACCESS_COARSE_LOCATION',
@@ -200,6 +201,7 @@ module.exports = {
       'expo-apple-authentication',
       'expo-font',
       'expo-video',
+      './plugins/withAndroidOptionalHardwareFeatures.js',
     ],
   },
 };

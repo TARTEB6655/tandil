@@ -571,7 +571,7 @@ export function getEffectiveServicePrice(settings: ServicePricingSettings | null
   if (!settings) return null;
   switch (settings.pricing_type) {
     case 'per_m2':
-      return settings.price_per_m2 ?? settings.price;
+    return settings.price_per_m2 ?? settings.price;
     case 'per_tree':
       return settings.price_per_tree ?? settings.price;
     case 'per_palm':

@@ -43,5 +43,9 @@ yarn-error.*
 # EAS credentials
 credentials.json
 
+# Firebase Admin service account (Expo FCM dashboard / backend only — never commit)
+*-firebase-adminsdk-*.json
+tandil-322bc-*.json
+
 # typescript
 *.tsbuildinfo

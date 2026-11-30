@@ -20,6 +20,7 @@ import {
   adminSupportChatService,
   AdminSupportChatSession,
 } from '../../services/adminSupportChatService';
+import { getAdminVendorLiveChatStatusLabel } from '../../utils/adminSupportChatStatusLabel';
 
 const PER_PAGE = 20;
 type StatusFilter = '' | 'open' | 'in_progress' | 'resolved' | 'closed';

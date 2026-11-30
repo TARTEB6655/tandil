@@ -117,8 +117,15 @@ export interface GetClientOrdersResponse {
 function lineItemsSummary(items: ShopOrderLineItem[] | undefined): string {
   if (!items?.length) return '—';
   const names = items
-    .map((i) => i.product?.name?.trim() || `Product #${i.product_id}`)
-    .filter(Boolean);
+    .map((i) => {
+      const name = i.product?.name?.trim();
+      if (name) return name;
+      if (typeof i.product_id === 'number' && i.product_id > 0) {
+        return `Product #${i.product_id}`;
+      }
+      return null;
+    })
+    .filter((n): n is string => Boolean(n));
   if (names.length === 0) return '—';
   if (names.length === 1) return names[0];
   return `${names[0]} +${names.length - 1} more`;
@@ -155,7 +162,7 @@ export function shopOrderToOrder(o: ShopOrderApi): Order {
   const addr: Address = {
     id: '0',
     street: summary,
-    city: o.payment_status === 'paid' ? 'Paid' : o.payment_status || '—',
+    city: String(o.payment_status || '—').toLowerCase(),
     state: '',
     zipCode: '',
     country: '',
@@ -228,6 +235,43 @@ export async function getClientCancelledOrders(params?: {
     return { orders: body.data, pagination: body.pagination ?? null, message: body?.message };
   }
   return { orders: [], pagination: null, message: body?.message };
+}
+
+/**
+ * GET /orders/delivered — customer delivered orders (shop products), when exposed by API.
+ * Returns empty list if the route is not available (older backends).
+ */
+export async function getClientDeliveredOrders(params?: {
+  page?: number;
+  per_page?: number;
+}): Promise<{
+  orders: ShopOrderApi[];
+  pagination: OrdersListPagination | null;
+  message?: string;
+}> {
+  try {
+    const response = await apiClient.get<GetClientOrdersResponse>('/orders/delivered', {
+      params: {
+        page: params?.page ?? 1,
+        per_page: params?.per_page ?? 50,
+      },
+      timeout: 20000,
+    });
+    const body = response.data;
+    if (body?.success && Array.isArray(body.data)) {
+      return { orders: body.data, pagination: body.pagination ?? null, message: body.message };
+    }
+    if (Array.isArray(body?.data)) {
+      return { orders: body.data, pagination: body.pagination ?? null, message: body?.message };
+    }
+    return { orders: [], pagination: null, message: body?.message };
+  } catch (e: unknown) {
+    const status = (e as AxiosError)?.response?.status;
+    if (status === 404 || status === 405) {
+      return { orders: [], pagination: null };
+    }
+    throw e;
+  }
 }
 
 export function mapShopOrdersToOrders(rows: ShopOrderApi[]): Order[] {

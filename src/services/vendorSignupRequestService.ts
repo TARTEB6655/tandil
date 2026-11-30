@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient, { publicApiClient } from './api';
+import { registerPushTokenAfterAuth } from './pushNotificationsService';
+import type { DevicePushPlatform } from './devicePushTokenApi';
 import { buildFullImageUrl } from '../config/api';
 
 const STORAGE_KEY = 'vendor_signup_requests_v2';
@@ -47,6 +49,10 @@ export interface VendorSignupPayload {
   operating_hours_close: string;
   minimum_order_amount: number;
   terms_accepted: boolean;
+  /** Expo push — sent on register so backend can notify before vendor is approved. */
+  push_token?: string;
+  platform?: DevicePushPlatform;
+  device_id?: string;
 }
 
 export interface VendorSignupRequest {
@@ -731,7 +737,27 @@ function buildFormData(params: VendorSignupPayload): FormData {
   appendFile(form, 'logo', params.company_logo);
   appendFile(form, 'emirates_id', params.emirates_id_upload);
 
+  if (params.push_token?.trim()) {
+    form.append('token', params.push_token.trim());
+  }
+  if (params.platform) {
+    form.append('platform', params.platform);
+  }
+  if (params.device_id?.trim()) {
+    form.append('device_id', params.device_id.trim());
+  }
+
   return form;
+}
+
+function extractAuthTokenFromRegisterResponse(body: Record<string, unknown>): string | null {
+  const data = body?.data;
+  if (data && typeof data === 'object') {
+    const token = (data as Record<string, unknown>).token;
+    if (typeof token === 'string' && token.trim()) return token.trim();
+  }
+  if (typeof body.token === 'string' && body.token.trim()) return body.token.trim();
+  return null;
 }
 
 function payloadToStoredRequest(params: VendorSignupPayload, id: number | string): VendorSignupRequest {
@@ -803,15 +829,21 @@ export const vendorSignupRequestService = {
         headers: { Accept: 'application/json' },
         transformRequest: [(data) => data],
       });
-      const body = response?.data ?? {};
+      const body = (response?.data ?? {}) as Record<string, unknown>;
       if (body?.success === false) {
         throw new Error(extractApiMessage(body, 'Vendor registration failed.'));
       }
+      const authToken = extractAuthTokenFromRegisterResponse(body);
+      if (authToken) {
+        await AsyncStorage.setItem('auth_token', authToken);
+        void registerPushTokenAfterAuth();
+      }
+      const data = body?.data as Record<string, unknown> | undefined;
       const id =
-        body?.data?.id ??
-        body?.data?.vendor_id ??
-        body?.data?.request_id ??
-        body?.vendor?.id ??
+        data?.id ??
+        data?.vendor_id ??
+        data?.request_id ??
+        (body?.vendor as Record<string, unknown> | undefined)?.id ??
         Date.now();
       return payloadToStoredRequest(params, id);
     } catch (err: unknown) {

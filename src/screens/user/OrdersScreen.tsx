@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Platform,
+  I18nManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -21,6 +22,7 @@ import type { Order } from '../../types';
 import {
   getClientOrders,
   getClientCancelledOrders,
+  getClientDeliveredOrders,
   mapShopOrdersToOrders,
 } from '../../services/orderService';
 import { useCartBadgeCount } from '../../hooks/useCartBadgeCount';
@@ -30,6 +32,7 @@ const OrdersScreen: React.FC = () => {
   const { t } = useTranslation();
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
   const { count: cartItemCount } = useCartBadgeCount();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -45,17 +48,26 @@ const OrdersScreen: React.FC = () => {
         setLoadError(null);
         return;
       }
+
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setLoadError(null);
+
       try {
-        const [{ orders: rows }, { orders: cancelledRows }] = await Promise.all([
-          getClientOrders(),
+        const [
+          { orders: rows },
+          { orders: cancelledRows },
+          { orders: deliveredRows },
+        ] = await Promise.all([
+          getClientOrders({ per_page: 50 }),
           getClientCancelledOrders(),
+          getClientDeliveredOrders(),
         ]);
+
         const mergedById = new Map<number, (typeof rows)[number]>();
         rows.forEach((item) => mergedById.set(item.id, item));
         cancelledRows.forEach((item) => mergedById.set(item.id, item));
+        deliveredRows.forEach((item) => mergedById.set(item.id, item));
         setOrders(mapShopOrdersToOrders(Array.from(mergedById.values())));
       } catch (e: unknown) {
         const msg =
@@ -101,6 +113,11 @@ const OrdersScreen: React.FC = () => {
       count: orders.filter((o) => o.status === 'completed').length,
     },
     {
+      id: 'delivered',
+      label: t('orders.filters.delivered'),
+      count: orders.filter((o) => o.status === 'delivered').length,
+    },
+    {
       id: 'cancelled',
       label: t('orders.filters.cancelled'),
       count: orders.filter((o) => o.status === 'cancelled').length,
@@ -134,15 +151,27 @@ const OrdersScreen: React.FC = () => {
         </Text>
       ) : loadError ? (
         <Text style={styles.errorText}>{loadError}</Text>
+      ) : selectedFilter === 'delivered' ? (
+        <Text style={styles.emptyStateDescription}>
+          {t(
+            'orders.emptyDelivered',
+            'No delivered orders yet. Product orders appear here after delivery.'
+          )}
+        </Text>
       ) : (
         <Text style={styles.emptyStateDescription}>
-          {t('orders.emptyShop', 'Browse the store or book a service to place your first order.')}
+          {t(
+            'orders.emptyShop',
+            'Browse the store or book a service to place your first order.'
+          )}
         </Text>
       )}
       <TouchableOpacity
         style={styles.browseButton}
         onPress={() =>
-          navigation.navigate('Main' as never, { screen: isAuthenticated ? 'Store' : 'Services' } as never)
+          navigation.navigate('Main' as never, {
+            screen: isAuthenticated ? 'Store' : 'Services',
+          } as never)
         }
         activeOpacity={0.88}
       >
@@ -166,7 +195,12 @@ const OrdersScreen: React.FC = () => {
         {filter.label}
       </Text>
       {filter.count > 0 && (
-        <View style={[styles.filterCount, selectedFilter === filter.id && styles.filterCountActive]}>
+        <View
+          style={[
+            styles.filterCount,
+            selectedFilter === filter.id && styles.filterCountActive,
+          ]}
+        >
           <Text
             style={[
               styles.filterCountText,
@@ -239,7 +273,7 @@ const OrdersScreen: React.FC = () => {
       <FlatList
         data={filteredOrders}
         renderItem={renderOrderItem}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={
           filteredOrders.length === 0 ? styles.emptyListContent : styles.ordersList
@@ -274,13 +308,17 @@ const OrdersScreen: React.FC = () => {
           </View>
           <View style={styles.quickActionTextCol}>
             <Text style={styles.quickActionText} numberOfLines={2}>
-              {t('orders.footerShopTitle', { defaultValue: 'Shop products' })}
+              {t('orders.footerShopTitle')}
             </Text>
             <Text style={styles.quickActionHint} numberOfLines={1}>
-              {t('orders.shopHint', 'Browse products')}
+              {t('orders.shopHint')}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+          <Ionicons
+            name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'}
+            size={18}
+            color={COLORS.textSecondary}
+          />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -303,7 +341,11 @@ const OrdersScreen: React.FC = () => {
               {t('orders.helpHint', 'Get support')}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+          <Ionicons
+            name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'}
+            size={18}
+            color={COLORS.textSecondary}
+          />
         </TouchableOpacity>
       </View>
     </View>

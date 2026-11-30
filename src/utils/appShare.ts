@@ -1,10 +1,13 @@
 import { Alert, Linking, Platform, Share } from 'react-native';
-import Constants from 'expo-constants';
 import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system';
 import type { TFunction } from 'i18next';
 
 const IOS_APP_STORE_URL = 'https://apps.apple.com/au/app/tandil/id6757382373';
+
+/** Client Profile → Share the App (Android / Google Play). */
+export const ANDROID_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.tandilapp.tandil';
 
 /** Bundled promo graphic sent with “Share the App” (Profile → About). */
 const SHARE_APP_PROMO_ASSET = require('../../assets/share-app-promo.png');
@@ -13,10 +16,7 @@ let cachedSharePromoUri: string | null = null;
 
 function getShareUrl(): string {
   if (Platform.OS === 'ios') return IOS_APP_STORE_URL;
-  const extra = Constants.expoConfig?.extra as Record<string, unknown> | undefined;
-  const fromConfig = typeof extra?.shareAppUrl === 'string' ? extra.shareAppUrl.trim() : '';
-  if (fromConfig) return fromConfig;
-  return 'https://play.google.com/store/apps/details?id=com.tandilapp.tandil';
+  return ANDROID_PLAY_STORE_URL;
 }
 
 /** Local file URI for the share promo PNG (cached under app cache). */
@@ -53,21 +53,33 @@ async function getShareAppPromoFileUri(): Promise<string | null> {
 /** Opens the native share sheet (Mail, WhatsApp, Messages, etc.) with promo image + text. */
 export async function shareApp(t: TFunction): Promise<void> {
   const url = getShareUrl();
-  const message = t('profile.shareApp.message', {
-    url,
-    defaultValue:
-      '🌿 Tandil is now available on the App Store 🇦🇪\n\nOne platform for all your garden and farm needs:\nInspection, Design, Execution, Products, and Equipment.\n\nDownload Tandil, try it, and share your feedback and rating with us 🤍👇\n\nApp Link: {{url}}',
-  });
+  const isAndroid = Platform.OS === 'android';
+  const message = t(
+    isAndroid ? 'profile.shareApp.messageAndroid' : 'profile.shareApp.message',
+    {
+      url,
+      defaultValue: isAndroid
+        ? '🌿 Tandil is on Google Play 🇦🇪\n\nOne platform for all your garden and farm needs:\nInspection, Design, Execution, Products, and Equipment.\n\nDownload Tandil, try it, and share your feedback and rating with us 🤍👇\n\nGoogle Play: {{url}}'
+        : '🌿 Tandil is now available on the App Store 🇦🇪\n\nOne platform for all your garden and farm needs:\nInspection, Design, Execution, Products, and Equipment.\n\nDownload Tandil, try it, and share your feedback and rating with us 🤍👇\n\nApp Link: {{url}}',
+    }
+  );
   const title = t('profile.shareApp.title', { defaultValue: 'Share Tandil' });
+  const messageWithUrl = message.includes(url) ? message : `${message}\n${url}`;
 
   try {
+    // Android Share API ignores `url` for images — always include the Play link in `message`.
+    if (isAndroid) {
+      await Share.share({ title, message: messageWithUrl });
+      return;
+    }
+
     const promoUri = await getShareAppPromoFileUri();
 
     if (promoUri) {
       try {
         await Share.share({
           title,
-          message,
+          message: messageWithUrl,
           url: promoUri,
         });
         return;
@@ -76,7 +88,7 @@ export async function shareApp(t: TFunction): Promise<void> {
       }
     }
 
-    await Share.share({ title, message });
+    await Share.share({ title, message: messageWithUrl });
   } catch {
     // user dismissed
   }
@@ -91,7 +103,7 @@ export async function rateApp(t: TFunction): Promise<void> {
     }
 
     const playUrl = 'market://details?id=com.tandilapp.tandil';
-    const webPlay = 'https://play.google.com/store/apps/details?id=com.tandilapp.tandil';
+    const webPlay = ANDROID_PLAY_STORE_URL;
     if (await Linking.canOpenURL(playUrl)) {
       await Linking.openURL(playUrl);
     } else {
@@ -102,7 +114,7 @@ export async function rateApp(t: TFunction): Promise<void> {
       await Linking.openURL(
         Platform.OS === 'ios'
           ? IOS_APP_STORE_URL
-          : 'https://play.google.com/store/apps/details?id=com.tandilapp.tandil'
+          : ANDROID_PLAY_STORE_URL
       );
     } catch {
       Alert.alert(

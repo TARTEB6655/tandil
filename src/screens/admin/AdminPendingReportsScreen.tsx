@@ -14,6 +14,7 @@ import {
   Linking,
   Switch,
   Platform,
+  I18nManager,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
@@ -68,16 +69,24 @@ const REPORT_TYPE_FALLBACKS: Record<(typeof REPORT_TYPE_KEYS)[number], { label: 
   },
 };
 
-const RECURRENCE_OPTIONS: Array<{ value: '' | 'daily' | 'weekly' | 'monthly' | 'yearly'; label: string }> = [
-  { value: '', label: 'None' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'yearly', label: 'Yearly' },
+const RECURRENCE_OPTIONS: Array<{ value: '' | 'daily' | 'weekly' | 'monthly' | 'yearly' }> = [
+  { value: '' },
+  { value: 'daily' },
+  { value: 'weekly' },
+  { value: 'monthly' },
+  { value: 'yearly' },
 ];
 
+function titleToTranslationKey(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/gi, '_')
+    .replace(/^_|_$/g, '');
+}
+
 const AdminPendingReportsScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<any>();
   const route = useRoute();
   const showBackButton = (route as { name?: string }).name !== 'ReportsTab';
@@ -117,14 +126,12 @@ const AdminPendingReportsScreen: React.FC = () => {
     () =>
       REPORT_TYPE_KEYS.map((value) => ({
         value,
-        label: t(
-          `admin.reportsManagement.reportTypes.${value}.label`,
-          REPORT_TYPE_FALLBACKS[value].label
-        ),
-        description: t(
-          `admin.reportsManagement.reportTypes.${value}.description`,
-          REPORT_TYPE_FALLBACKS[value].description
-        ),
+        label: t(`admin.reportsManagement.reportTypes.${value}.label`, {
+          defaultValue: REPORT_TYPE_FALLBACKS[value].label,
+        }),
+        description: t(`admin.reportsManagement.reportTypes.${value}.description`, {
+          defaultValue: REPORT_TYPE_FALLBACKS[value].description,
+        }),
       })),
     [t]
   );
@@ -416,28 +423,62 @@ const AdminPendingReportsScreen: React.FC = () => {
   const formatDate = (dateString: string) => {
     try {
       const date = new Date(dateString);
-      return date.toLocaleDateString('en-US', { 
-        year: 'numeric', 
-        month: 'short', 
+      const locale =
+        i18n.language === 'ar' ? 'ar-EG' : i18n.language === 'ur' ? 'ur-PK' : 'en-US';
+      return date.toLocaleDateString(locale, {
+        year: 'numeric',
+        month: 'short',
         day: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
       });
     } catch {
       return dateString;
     }
   };
 
+  const resolveReportTypeLabel = useCallback(
+    (typeRaw: string | undefined | null) => {
+      const value = String(typeRaw || '')
+        .trim()
+        .toLowerCase();
+      if (!value) return t('admin.reportsManagement.reportTitleFallback');
+      return t(`admin.reportsManagement.reportTypes.${value}.label`, {
+        defaultValue: value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      });
+    },
+    [t]
+  );
+
+  const resolveReportTitle = useCallback(
+    (rawTitle: string | undefined | null, typeRaw?: string | null) => {
+      const title = rawTitle?.trim();
+      if (title) {
+        const slug = titleToTranslationKey(title);
+        if (slug) {
+          const translated = t(`admin.reportsManagement.reportTitles.${slug}`, { defaultValue: '' });
+          if (translated) return translated;
+        }
+        return title;
+      }
+      return resolveReportTypeLabel(typeRaw);
+    },
+    [resolveReportTypeLabel, t]
+  );
+
+  const resolveCreatorName = useCallback(
+    (name: string) => {
+      if (name.trim().toLowerCase() === 'administrator') {
+        return t('admin.reportsManagement.createdByAdministrator');
+      }
+      return name;
+    },
+    [t]
+  );
+
   const renderReport = ({ item, index }: { item: AdminReport; index: number }) => {
-    const normalizedType = (item.type || '').toLowerCase();
-    const typeLabel =
-      reportTypes.find(t => t.value === item.type)?.label ||
-      (normalizedType === 'hr_technician_monthly'
-        ? t('admin.reportsManagement.reportTypes.hr_technician_monthly.label', {
-            defaultValue: 'HR Technician Monthly',
-          })
-        : (item.type || 'Report').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
-    const title = item.title ?? item.type ?? 'Report';
+    const typeLabel = resolveReportTypeLabel(item.type);
+    const title = resolveReportTitle(item.title, item.type);
     const status = item.status ?? 'pending';
 
     return (
@@ -466,24 +507,36 @@ const AdminPendingReportsScreen: React.FC = () => {
         <View style={styles.reportMeta}>
           <View style={styles.metaItem}>
             <Ionicons name="time-outline" size={14} color={COLORS.textSecondary} />
-            <Text style={styles.metaText}>{t('admin.reportsManagement.created')}: {formatDate(item.created_at ?? '')}</Text>
+            <Text style={styles.metaText}>
+              {t('admin.reportsManagement.createdAt', {
+                date: formatDate(item.created_at ?? ''),
+              })}
+            </Text>
           </View>
           {item.scheduled_at && (
             <View style={styles.metaItem}>
               <Ionicons name="calendar-outline" size={14} color={COLORS.textSecondary} />
-              <Text style={styles.metaText}>{t('admin.reportsManagement.scheduled')}: {formatDate(item.scheduled_at)}</Text>
+              <Text style={styles.metaText}>
+                {t('admin.reportsManagement.scheduledAt', { date: formatDate(item.scheduled_at) })}
+              </Text>
             </View>
           )}
           {item.generated_at && (
             <View style={styles.metaItem}>
               <Ionicons name="checkmark-circle-outline" size={14} color={COLORS.success} />
-              <Text style={styles.metaText}>{t('admin.reportsManagement.generated')}: {formatDate(item.generated_at)}</Text>
+              <Text style={styles.metaText}>
+                {t('admin.reportsManagement.generatedAt', { date: formatDate(item.generated_at) })}
+              </Text>
             </View>
           )}
           {item.created_by?.name && (
             <View style={styles.metaItem}>
               <Ionicons name="person-outline" size={14} color={COLORS.textSecondary} />
-              <Text style={styles.metaText}>{t('admin.reportsManagement.by')} {item.created_by.name}</Text>
+              <Text style={styles.metaText}>
+                {t('admin.reportsManagement.createdBy', {
+                  name: resolveCreatorName(item.created_by.name),
+                })}
+              </Text>
             </View>
           )}
         </View>
@@ -530,7 +583,11 @@ const AdminPendingReportsScreen: React.FC = () => {
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
-            <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+            <Ionicons
+              name={I18nManager.isRTL ? 'arrow-forward' : 'arrow-back'}
+              size={24}
+              color={COLORS.text}
+            />
           </TouchableOpacity>
         ) : (
           <View style={styles.backButton} />
@@ -566,19 +623,19 @@ const AdminPendingReportsScreen: React.FC = () => {
         <View style={styles.statsContainer}>
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Total</Text>
+              <Text style={styles.statLabel}>{t('admin.reportsManagement.stats.total')}</Text>
               <Text style={styles.statValue}>{statistics.total}</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Generated</Text>
+              <Text style={styles.statLabel}>{t('admin.reportsManagement.stats.generated')}</Text>
               <Text style={[styles.statValue, { color: COLORS.success }]}>{statistics.generated}</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Pending</Text>
+              <Text style={styles.statLabel}>{t('admin.reportsManagement.stats.pending')}</Text>
               <Text style={[styles.statValue, { color: COLORS.warning }]}>{statistics.pending}</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Scheduled</Text>
+              <Text style={styles.statLabel}>{t('admin.reportsManagement.stats.scheduled')}</Text>
               <Text style={[styles.statValue, { color: COLORS.info }]}>{statistics.scheduled}</Text>
             </View>
           </View>
@@ -586,7 +643,10 @@ const AdminPendingReportsScreen: React.FC = () => {
             {Object.entries(statistics.by_type || {}).map(([type, count]) => (
               <View key={type} style={styles.typeChip}>
                 <Text style={styles.typeChipText}>
-                  {type.replace(/_/g, ' ')}: {count}
+                  {t('admin.reportsManagement.stats.typeCount', {
+                    label: resolveReportTypeLabel(type),
+                    count,
+                  })}
                 </Text>
               </View>
             ))}
@@ -622,11 +682,14 @@ const AdminPendingReportsScreen: React.FC = () => {
                   disabled={page <= 1 || loadingMore}
                 >
                   <Text style={[styles.pageButtonText, page <= 1 && styles.pageButtonTextDisabled]}>
-                    Previous
+                    {t('admin.reportsManagement.pagination.previous')}
                   </Text>
                 </TouchableOpacity>
                 <Text style={styles.pageText}>
-                  Page {page} / {meta.last_page}
+                  {t('admin.reportsManagement.pagination.page', {
+                    current: page,
+                    last: meta.last_page,
+                  })}
                 </Text>
                 <TouchableOpacity
                   style={[styles.pageButton, page >= meta.last_page && styles.pageButtonDisabled]}
@@ -639,7 +702,7 @@ const AdminPendingReportsScreen: React.FC = () => {
                       page >= meta.last_page && styles.pageButtonTextDisabled,
                     ]}
                   >
-                    Next
+                    {t('admin.reportsManagement.pagination.next')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -911,8 +974,7 @@ const AdminPendingReportsScreen: React.FC = () => {
                       {t(
                         option.value === ''
                           ? 'admin.reportsManagement.recurrenceNone'
-                          : `admin.reportsManagement.${option.value}`,
-                        option.label
+                          : `admin.reportsManagement.${option.value}`
                       )}
                     </Text>
                   </TouchableOpacity>

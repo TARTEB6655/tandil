@@ -77,10 +77,10 @@ function statusColor(status: string): string {
   return COLORS.textSecondary;
 }
 
-const STATUS_OPTIONS: { value: AdminSupportChatStatus; label: string }[] = [
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'closed', label: 'Closed' },
+const STATUS_OPTIONS: { value: AdminSupportChatStatus; labelKey: string }[] = [
+  { value: 'in_progress', labelKey: 'adminVendorLiveChat.filterInProgress' },
+  { value: 'resolved', labelKey: 'adminVendorLiveChat.filterResolved' },
+  { value: 'closed', labelKey: 'adminVendorLiveChat.filterClosed' },
 ];
 
 const AdminVendorLiveChatScreen: React.FC = () => {

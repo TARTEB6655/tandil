@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  I18nManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Order, OrderStatus } from '../../types';
@@ -81,6 +82,14 @@ export const OrderCard: React.FC<OrderCardProps> = ({
     );
   };
 
+  const rawItemSummary = order.address?.street?.trim() || '';
+  const paymentKey = (order.address?.city?.trim() || '').toLowerCase();
+  const hasProductLine = Boolean(rawItemSummary && rawItemSummary !== '—');
+  const displayItemSummary = hasProductLine ? rawItemSummary : t('orders.lineItemUnknown');
+  const paymentLabel =
+    paymentKey && paymentKey !== '—'
+      ? t(`orders.paymentStatus.${paymentKey}`, { defaultValue: paymentKey })
+      : '';
   const addressLine =
     order.address?.street || order.address?.city
       ? `${order.address.street || ''}${order.address.street && order.address.city ? ', ' : ''}${order.address.city || ''}`
@@ -123,12 +132,29 @@ export const OrderCard: React.FC<OrderCardProps> = ({
           <Text style={styles.amount}>
             {t('orders.currency', { defaultValue: 'AED' })} {order.totalAmount}
           </Text>
-          <View style={styles.addressRow}>
-            <Ionicons name="location-outline" size={14} color={COLORS.textSecondary} />
-            <Text style={styles.address} numberOfLines={1}>
-              {addressLine}
-            </Text>
-          </View>
+          {hasProductLine || paymentLabel ? (
+            <View style={styles.addressRow}>
+              <Ionicons name="cube-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.address} numberOfLines={2}>
+                {displayItemSummary}
+              </Text>
+            </View>
+          ) : null}
+          {paymentLabel ? (
+            <View style={[styles.addressRow, (hasProductLine || paymentLabel) && styles.addressRowTight]}>
+              <Ionicons name="card-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.address} numberOfLines={1}>
+                {paymentLabel}
+              </Text>
+            </View>
+          ) : !hasProductLine && !paymentLabel ? (
+            <View style={styles.addressRow}>
+              <Ionicons name="location-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.address} numberOfLines={1}>
+                {addressLine}
+              </Text>
+            </View>
+          ) : null}
 
           {!isCompact && (
             <View style={styles.details}>
@@ -160,9 +186,13 @@ export const OrderCard: React.FC<OrderCardProps> = ({
         )}
 
         <View style={styles.footer}>
-          <Text style={styles.viewTrack}>{t('orders.viewTracking', 'View tracking')}</Text>
+          <Text style={styles.viewTrack}>{t('orders.viewTracking')}</Text>
           <View style={styles.chevronWrap}>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+            <Ionicons
+              name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'}
+              size={16}
+              color={COLORS.primary}
+            />
           </View>
         </View>
       </View>
@@ -258,6 +288,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+  addressRowTight: {
+    marginTop: 4,
   },
   address: {
     flex: 1,

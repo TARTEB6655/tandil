@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants';
 import { adminService, AdminUser, UsersResponse } from '../../services/adminService';
+import { EmojiInsertBar } from '../../components/common/EmojiInsertBar';
 
 const BROADCAST_ROLES = [
   { api: 'client', labelKey: 'admin.notificationStats.roles.client' },
@@ -119,7 +120,26 @@ const AdminSendNotificationScreen: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [messageSelection, setMessageSelection] = useState({ start: 0, end: 0 });
+  const [emojiPanelOpen, setEmojiPanelOpen] = useState(false);
   const [sending, setSending] = useState(false);
+
+  const insertMessageEmoji = useCallback(
+    (emoji: string) => {
+      setMessage((prev) => {
+        const { start, end } = messageSelection;
+        const safeStart = Math.min(Math.max(0, start), prev.length);
+        const safeEnd = Math.min(Math.max(safeStart, end), prev.length);
+        const next = prev.slice(0, safeStart) + emoji + prev.slice(safeEnd);
+        const cursor = safeStart + emoji.length;
+        requestAnimationFrame(() => {
+          setMessageSelection({ start: cursor, end: cursor });
+        });
+        return next;
+      });
+    },
+    [messageSelection]
+  );
 
   useEffect(() => {
     if (!roleApi || targetAll) {
@@ -172,6 +192,8 @@ const AdminSendNotificationScreen: React.FC = () => {
     setSelectedIds([]);
     setTitle('');
     setMessage('');
+    setEmojiPanelOpen(false);
+    setMessageSelection({ start: 0, end: 0 });
   }, []);
 
   const onSend = useCallback(async () => {
@@ -385,17 +407,43 @@ const AdminSendNotificationScreen: React.FC = () => {
               onChangeText={setTitle}
             />
 
-            <Text style={styles.fieldLabel}>{t('admin.sendNotification.message')}</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder={t('admin.sendNotification.messagePlaceholder')}
-              placeholderTextColor={COLORS.textSecondary}
-              value={message}
-              onChangeText={setMessage}
-              multiline
-              textAlignVertical="top"
+            <View style={styles.messageLabelRow}>
+              <Text style={[styles.fieldLabel, styles.messageFieldLabel]}>
+                {t('admin.sendNotification.message')}
+              </Text>
+              <TouchableOpacity
+                style={styles.emojiIconBtn}
+                onPress={() => setEmojiPanelOpen((open) => !open)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={t('admin.sendNotification.emoji')}
+              >
+                <Ionicons
+                  name="happy-outline"
+                  size={22}
+                  color={emojiPanelOpen ? COLORS.primary : COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.messageInputWrap}>
+              <TextInput
+                style={[styles.input, styles.textArea, styles.messageTextArea]}
+                placeholder={t('admin.sendNotification.messagePlaceholder')}
+                placeholderTextColor={COLORS.textSecondary}
+                value={message}
+                onChangeText={setMessage}
+                onSelectionChange={(e) => setMessageSelection(e.nativeEvent.selection)}
+                selection={messageSelection}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
+            <EmojiInsertBar
+              compact
+              onPick={insertMessageEmoji}
+              expanded={emojiPanelOpen}
+              onExpandedChange={setEmojiPanelOpen}
             />
-
             <View style={styles.actions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={resetForm} activeOpacity={0.85}>
                 <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
@@ -536,6 +584,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   fieldLabel: {
+  messageLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.xs,
+  },
+  messageFieldLabel: {
+    marginBottom: 0,
+  },
+  emojiIconBtn: {
+    padding: 6,
+    borderRadius: BORDER_RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  messageInputWrap: {
+    marginBottom: 0,
+  },
+  messageTextArea: {
+    marginBottom: SPACING.xs,
+  },
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.text,

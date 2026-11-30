@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "76638058557",
+    "project_id": "tandil-322bc",
+    "storage_bucket": "tandil-322bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:76638058557:android:0b458253a2731258925254",
+        "android_client_info": {
+          "package_name": "com.tandilapp.tandil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDmuWu4Yyfbij2onxT73O5oGCtoDJ9Plv4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

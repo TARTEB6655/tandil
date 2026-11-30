@@ -17,7 +17,11 @@ import { useTranslation } from 'react-i18next';
 import { OrderCard } from '../../components/cards/OrderCard';
 import { useAppStore } from '../../store';
 import type { Order } from '../../types';
-import { getClientOrders, mapShopOrdersToOrders } from '../../services/orderService';
+import {
+  getClientOrders,
+  getClientDeliveredOrders,
+  mapShopOrdersToOrders,
+} from '../../services/orderService';
 
 const OrderHistoryScreen: React.FC = () => {
   const navigation = useNavigation<any>();

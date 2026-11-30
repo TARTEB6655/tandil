@@ -36,10 +36,10 @@ async function getOptionalDeviceId(): Promise<string | undefined> {
   }
 }
 
-/** iOS-first: skip Android until FCM / google-services is configured. */
+/** Physical device only; iOS + Android (FCM via root google-services.json). */
 export function isPushRegistrationSupportedOnDevice(): boolean {
   if (!Device.isDevice) return false;
-  return Platform.OS === 'ios';
+  return Platform.OS === 'ios' || Platform.OS === 'android';
 }
 
 export async function getStoredExpoPushToken(): Promise<string | null> {
@@ -56,6 +56,25 @@ async function persistExpoPushToken(token: string): Promise<void> {
 
 export async function clearStoredExpoPushToken(): Promise<void> {
   await AsyncStorage.removeItem(STORED_EXPO_PUSH_TOKEN_KEY);
+}
+
+/** Permission prompt + Expo token (e.g. vendor signup before login). */
+export async function prepareExpoPushTokenForSignup(): Promise<{
+  token: string;
+  platform: DevicePushPlatform;
+  device_id?: string;
+} | null> {
+  if (!isPushRegistrationSupportedOnDevice()) return null;
+  const token = await obtainExpoPushToken();
+  if (!token) return null;
+  const platform = Platform.OS as DevicePushPlatform;
+  const device_id = await getOptionalDeviceId();
+  await persistExpoPushToken(token);
+  return {
+    token,
+    platform,
+    ...(device_id ? { device_id } : {}),
+  };
 }
 
 async function obtainExpoPushToken(): Promise<string | null> {
